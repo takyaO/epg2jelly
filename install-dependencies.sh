@@ -310,7 +310,7 @@ if [[ "$with_wine" == yes ]] && ask_yes_no 'Wine向け allfonts を導入しま�
 fi
 
 packages=(
-    build-essential cmake ninja-build checkinstall pkg-config git curl jq bc nasm yasm
+    build-essential cmake ninja-build checkinstall pkg-config git curl jq bc nasm yasm kakasi
     python3
     autoconf automake libtool meson
     libmp3lame-dev libopus-dev libvorbis-dev libvpx-dev libx264-dev libx265-dev
