@@ -148,7 +148,8 @@ make_tvshow_nfo() {
     local folder="$1"
     local file="$2"
 
-    local genres network
+    local genres network sorttitle=""
+
     # genreの取得
     genres=$(
         ffprobe -v quiet \
@@ -157,7 +158,8 @@ make_tvshow_nfo() {
             "$file" |
         sed 's/ \/ /\n/g'
     )
-    # network（放送局）の取得を追加
+
+    # network（放送局）の取得
     network=$(
         ffprobe -v quiet \
             -show_entries format_tags=network \
@@ -170,10 +172,26 @@ make_tvshow_nfo() {
         return 1
     fi
 
+    # kakasi が利用可能なら読み仮名を生成
+    if command -v kakasi >/dev/null 2>&1; then
+        sorttitle=$(
+            printf '%s' "$folder" |
+            kakasi -i utf-8 -o utf-8 -JH -KH 2>/dev/null
+        )
+
+        # 変換結果が空なら sorttitle を設定しない
+        [ -z "$sorttitle" ] && sorttitle=""
+    fi
+
     {
         echo '<?xml version="1.0" encoding="UTF-8"?>'
         echo '<tvshow>'
         echo "  <title>${folder}</title>"
+
+        # kakasi による読み仮名が取得できた場合のみ出力
+        if [ -n "$sorttitle" ]; then
+            echo "  <sorttitle>${sorttitle}</sorttitle>"
+        fi
 
         # network が存在すれば出力
         if [ -n "$network" ]; then
@@ -435,4 +453,4 @@ ass2vtt() {
 done
 # https://note.com/leal_walrus5520/n/n98e738cae3b4
 # https://note.com/leal_walrus5520/n/n8ae31f665314
-# Time stamp: 2026/11/02
+# Time stamp: 2026/11/27
