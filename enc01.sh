@@ -209,6 +209,43 @@ make_tvshow_nfo() {
     } > tvshow.nfo
 }
 
+make_movie_nfo() {
+    local folder="$1"
+    local file="$2"
+
+    local network sorttitle=""
+
+    network=$(
+        ffprobe -v quiet \
+            -show_entries format_tags=network \
+            -of default=noprint_wrappers=1:nokey=1 \
+            "$file"
+    )
+
+    if command -v kakasi >/dev/null 2>&1; then
+        sorttitle=$(
+            printf '%s' "$folder" |
+            kakasi -i utf-8 -o utf-8 -JH -KH 2>/dev/null
+        )
+    fi
+
+    {
+        echo '<?xml version="1.0" encoding="UTF-8"?>'
+        echo '<movie>'
+        echo "  <title>${folder}</title>"
+
+        if [ -n "$sorttitle" ]; then
+            echo "  <sorttitle>${sorttitle}</sorttitle>"
+        fi
+
+        if [ -n "$network" ]; then
+            echo "  <studio>${network}</studio>"
+        fi
+
+        echo '</movie>'
+    } > movie.nfo
+}
+
 merge_tvshow_nfo() {
     local src="$1"
     local dst="$2"
@@ -405,10 +442,19 @@ ass2vtt() {
             fi
             mkdir -p "$dst_dir"
 
-            # 2. tvshow.nfo の作成と配置
-            rm -f tvshow.nfo
-            if make_tvshow_nfo "$folder" "$FILENAME.mp4" && [ -s tvshow.nfo ]; then
-                if ! grep -q "映画" tvshow.nfo; then
+            # 2. 種別に応じた NFO だけを作成して配置
+            rm -f tvshow.nfo movie.nfo
+            if ffprobe -v quiet \
+                -show_entries format_tags=genre \
+                -of default=noprint_wrappers=1:nokey=1 \
+                "$FILENAME.mp4" | grep -q "映画"; then
+                if make_movie_nfo "$folder" "$FILENAME.mp4" && [ -s movie.nfo ]; then
+                    cp movie.nfo "$dst_dir/movie.nfo"
+                else
+                    echo "WARNING: movie.nfo not created for $FILENAME.mp4"
+                fi
+            else
+                if make_tvshow_nfo "$folder" "$FILENAME.mp4" && [ -s tvshow.nfo ]; then
                     dst="$dst_dir/tvshow.nfo"
                     if [ -f "$dst" ]; then
                         merge_tvshow_nfo tvshow.nfo "$dst"
@@ -416,10 +462,8 @@ ass2vtt() {
                         cp tvshow.nfo "$dst"
                     fi
                 else
-                    echo "WARNING: tvshow.nfo not moved as it contains 映画"
+                    echo "WARNING: tvshow.nfo not created for $FILENAME.mp4"
                 fi
-            else
-                echo "WARNING: tvshow.nfo not created for $FILENAME.mp4"
             fi
 
             # 3. 字幕ファイルの作成（ASS -> VTT）
@@ -453,4 +497,4 @@ ass2vtt() {
 done
 # https://note.com/leal_walrus5520/n/n98e738cae3b4
 # https://note.com/leal_walrus5520/n/n8ae31f665314
-# Time stamp: 2026/11/27
+# Time stamp: 2026/11/30
